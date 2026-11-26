@@ -8,6 +8,8 @@ const {
   updateDriverProfile,
   submitDriverDocuments,
   getDriverDocuments,
+  setDriverAvailability,
+  updateDriverLocation,
 } = require("./driver.controller");
 
 const authenticate = require("../../middleware/authenticate");
@@ -57,6 +59,22 @@ router.get(
   authenticate,
   authorize("driver"),
   getDriverDocuments
+);
+
+// PATCH /api/driver/availability
+router.patch(
+  "/availability",
+  authenticate,
+  authorize("driver"),
+  setDriverAvailability
+);
+
+// PATCH /api/driver/location
+router.patch(
+  "/location",
+  authenticate,
+  authorize("driver"),
+  updateDriverLocation
 );
 
 module.exports = router;

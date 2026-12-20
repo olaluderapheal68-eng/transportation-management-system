@@ -10,10 +10,16 @@ const {
   getDriverDocuments,
   setDriverAvailability,
   updateDriverLocation,
+  getDriverLocation,
 } = require("./driver.controller");
 
 const authenticate = require("../../middleware/authenticate");
 const authorize = require("../../middleware/authorize");
+const {
+  validateDriverProfile,
+  validateAvailability,
+  validateLocation,
+} = require("./driver.validation");
 
 const uploadDriverImages = require("./upload.middleware");
 const uploadDriverDocuments = require("./document-upload.middleware");
@@ -32,6 +38,7 @@ router.post(
   authenticate,
   authorize("driver"),
   uploadDriverImages,
+  validateDriverProfile,
   saveDriverProfile
 );
 
@@ -41,8 +48,10 @@ router.put(
   authenticate,
   authorize("driver"),
   uploadDriverImages,
+  validateDriverProfile,
   updateDriverProfile
 );
+
 
 // POST /api/driver/documents
 router.post(
@@ -66,6 +75,7 @@ router.patch(
   "/availability",
   authenticate,
   authorize("driver"),
+  validateAvailability,
   setDriverAvailability
 );
 
@@ -74,7 +84,16 @@ router.patch(
   "/location",
   authenticate,
   authorize("driver"),
+  validateLocation,
   updateDriverLocation
+);
+
+// GET /api/driver/location
+router.get(
+  "/location",
+  authenticate,
+  authorize("driver"),
+  getDriverLocation
 );
 
 module.exports = router;

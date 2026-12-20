@@ -16,11 +16,13 @@ const uploadDriverImages = multer({
     files: 2,
   },
   fileFilter: (req, file, cb) => {
-    if (!allowedMimeTypes.includes(file.mimetype)) {
-      return cb(
-        new Error("Only JPG, PNG, and WEBP images are allowed.")
-      );
-    }
+   if (!allowedMimeTypes.includes(file.mimetype)) {
+  const error = new Error(
+    "Only JPG, PNG, and WEBP images are allowed."
+  );
+  error.status = 400;
+  return cb(error);
+}
 
     cb(null, true);
   },

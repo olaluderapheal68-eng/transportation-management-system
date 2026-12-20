@@ -1,12 +1,15 @@
 
 const { getSupabaseAdmin } = require("../../config/supabase");
-const locationService = require("./location.service");
 
 const createError = (message, statusCode = 400) => {
   const error = new Error(message);
   error.statusCode = statusCode;
   return error;
 };
+
+// A location is considered stale after 120 seconds.
+const LOCATION_STALE_AFTER_SECONDS = 120;
+
 
 // Update the authenticated driver's location
 exports.updateDriverLocation = async ({
@@ -16,6 +19,7 @@ exports.updateDriverLocation = async ({
 }) => {
   const supabase = getSupabaseAdmin();
 
+  // Validate coordinates
   if (
     typeof latitude !== "number" ||
     typeof longitude !== "number" ||
@@ -29,30 +33,9 @@ exports.updateDriverLocation = async ({
     throw createError("Valid latitude and longitude are required.");
   }
 
-  const { data: existingLocation, error: fetchError } = await supabase
-    .from("driver_locations")
-    .select("id, availability_status")
-    .eq("driver_id", driverId)
-    .maybeSingle();
-
-  if (fetchError) throw fetchError;
-
-  if (!existingLocation) {
-    throw createError(
-      "Driver location profile not found. Initialize availability first.",
-      404
-    );
-  }
-
-  if (existingLocation.availability_status !== "online") {
-    throw createError(
-      "You must be online to update your location.",
-      403
-    );
-  }
-
   const now = new Date().toISOString();
 
+  // Update only when the driver is still online.
   const { data, error } = await supabase
     .from("driver_locations")
     .update({
@@ -62,10 +45,37 @@ exports.updateDriverLocation = async ({
       updated_at: now,
     })
     .eq("driver_id", driverId)
-    .select()
-    .single();
+    .eq("availability_status", "online")
+    .select("latitude, longitude, location_updated_at")
+    .maybeSingle();
 
   if (error) throw error;
+
+  // If no row was updated, determine why.
+  if (!data) {
+    const {
+      data: existingLocation,
+      error: lookupError,
+    } = await supabase
+      .from("driver_locations")
+      .select("id")
+      .eq("driver_id", driverId)
+      .maybeSingle();
+
+    if (lookupError) throw lookupError;
+
+    if (!existingLocation) {
+      throw createError(
+        "Driver location profile not found. Initialize availability first.",
+        404
+      );
+    }
+
+    throw createError(
+      "You must be online to update your location.",
+      403
+    );
+  }
 
   return {
     message: "Driver location updated successfully.",
@@ -76,6 +86,7 @@ exports.updateDriverLocation = async ({
     },
   };
 };
+
 
 // Set the authenticated driver's availability
 exports.setDriverAvailability = async ({ driverId, status }) => {
@@ -127,5 +138,63 @@ exports.setDriverAvailability = async ({ driverId, status }) => {
   return {
     message: `You are now ${status}.`,
     availability: data.availability_status,
+  };
+};
+
+
+// Retrieve the authenticated driver's current location
+exports.getDriverLocation = async ({ driverId }) => {
+  const supabase = getSupabaseAdmin();
+
+  const { data, error } = await supabase
+    .from("driver_locations")
+    .select(
+      "latitude, longitude, availability_status, location_updated_at"
+    )
+    .eq("driver_id", driverId)
+    .maybeSingle();
+
+  if (error) throw error;
+
+  if (!data) {
+    throw createError(
+      "Driver location profile not found. Initialize availability first.",
+      404
+    );
+  }
+
+  const hasLocation =
+    data.latitude !== null && data.longitude !== null;
+
+  const updatedAtMs = data.location_updated_at
+    ? Date.parse(data.location_updated_at)
+    : NaN;
+
+  let freshness = "unavailable";
+  let ageSeconds = null;
+
+  if (hasLocation && Number.isFinite(updatedAtMs)) {
+    ageSeconds = Math.max(
+      0,
+      Math.floor((Date.now() - updatedAtMs) / 1000)
+    );
+
+    freshness =
+      ageSeconds <= LOCATION_STALE_AFTER_SECONDS
+        ? "fresh"
+        : "stale";
+  }
+
+  return {
+    message: "Driver location retrieved successfully.",
+    location: {
+      latitude: data.latitude,
+      longitude: data.longitude,
+      availability: data.availability_status,
+      updatedAt: data.location_updated_at,
+      freshness,
+      ageSeconds,
+      staleAfterSeconds: LOCATION_STALE_AFTER_SECONDS,
+    },
   };
 };

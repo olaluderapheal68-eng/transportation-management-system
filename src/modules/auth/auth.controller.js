@@ -76,7 +76,6 @@ exports.resetDriverPassword = async (req, res, next) => {
 };
 
 // ADMIN LOGIN
-// ADMIN LOGIN
 exports.loginAdmin = async (req, res, next) => {
   try {
     const result = await authService.loginAdmin(req.body);

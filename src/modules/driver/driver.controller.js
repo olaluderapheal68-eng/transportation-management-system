@@ -131,3 +131,19 @@ exports.updateDriverLocation = async (req, res, next) => {
     next(error);
   }
 };
+
+// GET /api/driver/location
+exports.getDriverLocation = async (req, res, next) => {
+  try {
+    const result = await locationService.getDriverLocation({
+      driverId: req.user.id,
+    });
+
+    return res.status(200).json({
+      success: true,
+      ...result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};

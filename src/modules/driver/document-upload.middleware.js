@@ -18,12 +18,12 @@ const uploadDriverDocuments = multer({
   },
   fileFilter: (req, file, cb) => {
     if (!allowedMimeTypes.includes(file.mimetype)) {
-      return cb(
-        new Error(
-          "Only PDF, JPG, PNG and WEBP documents are allowed."
-        )
-      );
-    }
+  const error = new Error(
+    "Only PDF, JPG, PNG and WEBP documents are allowed."
+  );
+  error.status = 400;
+  return cb(error);
+}
 
     cb(null, true);
   },

@@ -6,11 +6,34 @@ const {
 } = require("../../config/supabase");
 
 // DRIVER REGISTRATION
-exports.registerDriver = async ({ fullName, email, password }) => {
-  if (!fullName || !email || !password) {
+
+exports.registerDriver = async ({ fullName, email, password } = {}) => {
+  if (
+    typeof fullName !== "string" ||
+    typeof email !== "string" ||
+    typeof password !== "string" ||
+    !fullName.trim() ||
+    !email.trim() ||
+    !password
+  ) {
     const error = new Error(
       "Full name, email and password are required."
     );
+    error.status = 400;
+    throw error;
+  }
+
+  const normalizedName = fullName.trim();
+  const normalizedEmail = email.trim().toLowerCase();
+
+  if (normalizedName.length < 2) {
+    const error = new Error("Please enter your full name.");
+    error.status = 400;
+    throw error;
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+    const error = new Error("Please enter a valid email address.");
     error.status = 400;
     throw error;
   }
@@ -27,20 +50,50 @@ exports.registerDriver = async ({ fullName, email, password }) => {
   const admin = getSupabaseAdmin();
 
   const { data, error } = await supabase.auth.signUp({
-    email,
+    email: normalizedEmail,
     password,
     options: {
       data: {
-        full_name: fullName,
+        full_name: normalizedName,
       },
       emailRedirectTo: "http://localhost:5000",
     },
   });
 
-  if (error) throw error;
+  if (error) {
+    if (
+      error.code === "user_already_exists" ||
+      error.message?.toLowerCase().includes("already registered")
+    ) {
+      const conflict = new Error(
+        "An account with this email already exists. Please sign in instead."
+      );
+      conflict.status = 409;
+      throw conflict;
+    }
+
+    throw error;
+  }
 
   if (!data.user) {
-    throw new Error("Driver registration could not be completed.");
+    const failure = new Error(
+      "Driver registration could not be completed."
+    );
+    failure.status = 500;
+    throw failure;
+  }
+
+  // Supabase may return an obfuscated user with no identities
+  // when the email address is already registered.
+  if (
+    Array.isArray(data.user.identities) &&
+    data.user.identities.length === 0
+  ) {
+    const conflict = new Error(
+      "An account with this email already exists. Please sign in instead."
+    );
+    conflict.status = 409;
+    throw conflict;
   }
 
   const { data: updatedData, error: roleError } =
@@ -51,13 +104,22 @@ exports.registerDriver = async ({ fullName, email, password }) => {
       },
     });
 
-  if (roleError) throw roleError;
+  if (roleError) {
+    console.error("Driver role assignment failed:", roleError.message);
+
+    const failure = new Error(
+      "Your account was created, but setup could not be completed. Please contact support."
+    );
+    failure.status = 500;
+    throw failure;
+  }
 
   return {
     user: updatedData.user,
     requiresEmailConfirmation: !data.session,
   };
 };
+
 
 // DRIVER LOGIN
 exports.loginDriver = async ({ email, password }) => {

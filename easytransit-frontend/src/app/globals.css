@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    background: #F6F7F4;
+    color: #16221C;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply font-sans text-[15px] leading-6 antialiased;
+    min-height: 100vh;
+  }
+  h1, h2, h3, h4 {
+    @apply font-heading text-night;
+    letter-spacing: -0.01em;
+  }
+  :focus-visible {
+    outline: 2px solid #0B6E4F;
+    outline-offset: 2px;
+  }
+  dialog::backdrop {
+    background: rgba(13, 27, 23, 0.55);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* OpenLayers attribution stays readable on the paper theme */
+.ol-attribution {
+  font-size: 11px;
+}
